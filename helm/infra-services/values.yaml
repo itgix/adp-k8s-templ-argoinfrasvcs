@@ -25,6 +25,8 @@ infra-services:
   backstage_enabled: false
   enable_backstage_public_alb: false
   enable_guest_login: false
+  # GitHub org whose members can sign in to Backstage (e.g. itgix). Empty = off.
+  backstage_github_org: ""
   enable_vault: false
   enable_vault_ha: false
   enable_keycloak: false
