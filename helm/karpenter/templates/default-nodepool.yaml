@@ -1,12 +1,18 @@
 {{- if .Values.configuration.enabled }}
+{{- $disruption := required "configuration.disruption is required" .Values.configuration.disruption }}
 apiVersion: karpenter.sh/v1
 kind: NodePool
 metadata:
   name: default
 spec:
   disruption:
-    consolidationPolicy: WhenEmptyOrUnderutilized
-    consolidateAfter: 60s
+    consolidationPolicy: {{ required "configuration.disruption.consolidationPolicy is required" $disruption.consolidationPolicy }}
+    {{- /* The CRD requires consolidateAfter whenever disruption is set */}}
+    consolidateAfter: {{ required "configuration.disruption.consolidateAfter is required" $disruption.consolidateAfter | quote }}
+    {{- with $disruption.budgets }}
+    budgets:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
   limits:
     cpu: 1k
     memory: 1000Gi
@@ -57,5 +63,11 @@ spec:
       {{- range .Values.configuration.instanceType.allowedTypes}}
         - {{ . }}
       {{- end }}
+      {{- end }}
+      {{- with $disruption.expireAfter }}
+      expireAfter: {{ . | quote }}
+      {{- end }}
+      {{- with $disruption.terminationGracePeriod }}
+      terminationGracePeriod: {{ . | quote }}
       {{- end }}
 {{- end }}

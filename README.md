@@ -69,6 +69,79 @@ their own namespace, not by this chart. A sample `Kafka` cluster manifest ships 
 PR. `kafka_operator_branch` overrides the targetRevision of the `helm/kafka-operator` path the
 same way the other `<app>_branch` keys do.
 
+## OpenCost (Kubernetes cost monitoring)
+
+Set `opencost_enabled: true` in the environment config to deploy OpenCost (`helm/opencost`, a
+wrapper around the upstream `opencost` chart) into the `opencost` namespace. It requires
+`enable_prometheus_stack: true` and fails the render with a message naming that key otherwise:
+OpenCost reads its cost data from the kube-prometheus-stack Prometheus
+(`kube-prometheus-stack-prometheus.monitoring:9090`) and exposes its own metrics through a
+ServiceMonitor. Costs are calculated from public list prices, so no cloud credentials or IAM
+are needed. The OpenCost UI is disabled and there is no ingress; Grafana is the only surface,
+through the upstream community dashboard "OpenCost / Cost reporter / Basic overview"
+(`helm/opencost/dashboards/`, provisioned as a ConfigMap in `monitoring` with the
+`grafana_dashboard` label). The cluster id comes from `eks_cluster_name` (aws, default),
+`gke_cluster_name` (gcp) or `aks_cluster_name` (azure). `opencost_branch` overrides the
+targetRevision of the `helm/opencost` path the same way the other `<app>_branch` keys do.
+
+## Karpenter default NodePool disruption
+
+The `default` NodePool rendered by `helm/karpenter` (when `enable_karpenter: true`) takes its
+disruption settings from `configuration.disruption` in `helm/karpenter/values.yaml`. Every key can
+be overridden per environment in `helm/karpenter/values/<env>/<region>/values.yaml` of the
+destination repo. Defaults:
+
+```yaml
+configuration:
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized   # WhenEmpty | WhenEmptyOrUnderutilized | Balanced
+    consolidateAfter: 300s                          # "Never" disables consolidation
+    expireAfter: 720h                               # "Never" allowed
+    # terminationGracePeriod: 48h                   # optional, omitted when unset
+    budgets:
+      - nodes: "10%"                                # no reasons: applies to Empty, Drifted and Underutilized
+      - nodes: "1"
+        reasons: [Underutilized]                    # pod-moving consolidation, one node at a time
+```
+
+- `consolidationPolicy`, `consolidateAfter` and `budgets` are rendered into the NodePool's
+  `spec.disruption`; `consolidateAfter` is always rendered because the CRD requires it.
+- `expireAfter` and `terminationGracePeriod` are rendered under `spec.template.spec`, not under
+  `disruption`. `terminationGracePeriod` is only rendered when set; once it is reached Karpenter
+  drains the node regardless of PodDisruptionBudgets and `karpenter.sh/do-not-disrupt`.
+- `budgets` is passed through as given. When several budgets are active Karpenter applies the most
+  restrictive one. Karpenter has no utilization threshold: "underutilized" is its own decision that
+  the pods fit on other nodes or on a cheaper replacement, and budgets are the way to pace it.
+- **A `budgets` override replaces the default list, it does not merge with it** (Helm replaces
+  lists). Repeat the default rules you want to keep.
+- **A budget `schedule` is cron in UTC only** (the CRD does not support time zones) and must be
+  set together with `duration` (minutes or hours), and the reverse.
+
+Example environment override with a weekday freeze of pod-moving consolidation from 07:00 to
+18:00 UTC:
+
+```yaml
+# helm/karpenter/values/<env>/<region>/values.yaml
+configuration:
+  disruption:
+    consolidateAfter: 15m
+    budgets:                       # replaces the default list: the first two rules are repeated
+      - nodes: "10%"
+      - nodes: "1"
+        reasons: [Underutilized]
+      - nodes: "0"
+        schedule: "0 7 * * mon-fri"
+        duration: 11h
+        reasons: [Underutilized]
+```
+
+**Upgrade note.** Until this change the NodePool hardcoded `consolidateAfter: 60s` and rendered no
+budgets. An environment that takes a template tag with this change gets `consolidateAfter: 300s`,
+an explicit `expireAfter: 720h` (the same as Karpenter's implicit default before) and the two
+default budgets, so `Underutilized` consolidation now removes at most one node at a time.
+Consolidation is slower and paced by default; idle capacity can live a few minutes longer. Set
+`configuration.disruption.consolidateAfter: 60s` in the environment values to keep the old timing.
+
 ## DevLake (deprecated here)
 
 DevLake is no longer part of this template as of the next tag. It is installed as an optional
