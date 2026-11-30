@@ -1,0 +1,42 @@
+{{- $ctx := list "disallowDefaultNamespace" "bestPractices" $ }}
+{{- if include "kyverno-policies.enabled" $ctx }}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-default-namespace
+  annotations:
+    policies.kyverno.io/title: Disallow Default Namespace
+    policies.kyverno.io/category: bestPractices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Kubernetes Namespaces are an optional feature that provide a way to segment and
+      isolate cluster resources across multiple applications and users. As a best
+      practice, workloads should be isolated with Namespaces. Namespaces should be required
+      and the default (empty) Namespace should not be used. This policy validates that Pods
+      and Pod controllers specify a Namespace name other than `default`. Pod controllers are
+      matched directly (no autogen), because the namespace lives in their top-level `metadata`.
+spec:
+  {{- include "kyverno-policies.settings" $ctx | nindent 2 }}
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [daemonsets, deployments, statefulsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs]
+  autogen:
+    podControllers:
+      controllers: []
+  validations:
+    - expression: "object.metadata.?namespace.orValue('') != 'default'"
+      messageExpression: >-
+        object.kind == 'Pod' ? "Using 'default' namespace is not allowed." : "Using 'default' namespace is not allowed for pod controllers."
+{{- end }}

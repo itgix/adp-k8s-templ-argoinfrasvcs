@@ -1,5 +1,15 @@
 kyverno-policies:
   validationFailureAction: Audit
+  failurePolicy: Ignore
+  background: true
   policyCategories:
     bestPractices:
       enabled: true
+    additional:
+      enabled: false
+  policies:
+    requireLabels:
+      requiredLabels: {}
+    restrictImageRegistries:
+      allowedRegistries: []
+  extraManifests: []

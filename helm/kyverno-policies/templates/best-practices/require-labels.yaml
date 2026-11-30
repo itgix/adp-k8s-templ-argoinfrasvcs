@@ -1,0 +1,41 @@
+{{- $ctx := list "requireLabels" "bestPractices" $ }}
+{{- $required := (default dict (index (default dict (index .Values "kyverno-policies").policies) "requireLabels")).requiredLabels }}
+{{- if and (include "kyverno-policies.enabled" $ctx) $required }}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-labels
+  annotations:
+    policies.kyverno.io/title: Require Labels
+    policies.kyverno.io/category: bestPractices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod, Label
+    policies.kyverno.io/description: >-
+      Define and use labels that identify semantic attributes of your application or Deployment.
+      A common set of labels allows tools to work collaboratively, describing objects in a common manner that
+      all tools can understand. Set policies.requireLabels.requiredLabels to a map of required labels:
+      "?*" requires a non-empty value, "*" only requires the key, anything else is an exact value.
+spec:
+  {{- include "kyverno-policies.settings" $ctx | nindent 2 }}
+  {{- include "kyverno-policies.matchPods" . | nindent 2 }}
+  {{- include "kyverno-policies.podAutogen" . | nindent 2 }}
+  variables:
+    - name: labels
+      expression: "object.metadata.?labels.orValue({})"
+  validations:
+  {{- range $key, $value := $required }}
+    {{- if eq (toString $value) "?*" }}
+    - expression: >-
+        {{ $key | toJson }} in variables.labels && variables.labels[{{ $key | toJson }}] != ''
+      message: {{ printf "Label %s must be set to a non-empty value." $key | quote }}
+    {{- else if eq (toString $value) "*" }}
+    - expression: >-
+        {{ $key | toJson }} in variables.labels
+      message: {{ printf "Label %s must be set." $key | quote }}
+    {{- else }}
+    - expression: >-
+        {{ $key | toJson }} in variables.labels && variables.labels[{{ $key | toJson }}] == {{ toString $value | toJson }}
+      message: {{ printf "Label %s must be set to %s." $key (toString $value) | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}

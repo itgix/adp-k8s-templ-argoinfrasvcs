@@ -1,0 +1,33 @@
+{{- $ctx := list "requirePodProbes" "additional" $ }}
+{{- if include "kyverno-policies.enabled" $ctx }}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-pod-probes
+  annotations:
+    policies.kyverno.io/title: Require Pod Probes
+    policies.kyverno.io/category: Best Practices, EKS Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Liveness and readiness probes need to be configured to correctly manage a Pod's
+      lifecycle during deployments, restarts, and upgrades. This policy validates that
+      all containers have one of livenessProbe, readinessProbe, or startupProbe defined.
+spec:
+  {{- include "kyverno-policies.settings" $ctx | nindent 2 }}
+  {{- include "kyverno-policies.matchPods" . | nindent 2 }}
+  autogen:
+    podControllers:
+      controllers:
+        - daemonsets
+        - deployments
+        - statefulsets
+  matchConditions:
+    - name: exclude-namespaces
+      expression: "namespaceObject == null || !(namespaceObject.metadata.name in ['kube-system', 'argocd'])"
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          has(c.livenessProbe) || has(c.startupProbe) || has(c.readinessProbe))
+      message: Liveness, readiness, or startup probes are required for all containers.
+{{- end }}

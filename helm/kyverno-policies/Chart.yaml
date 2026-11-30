@@ -1,11 +1,6 @@
 apiVersion: v2
 name: kyverno-policies
-description: A Helm chart for Kubernetes
+description: Platform default Kyverno policies (CEL ValidatingPolicy, policies.kyverno.io/v1)
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "1.0"
-
-dependencies:
-- name: kyverno-policies
-  version: 0.2.0
-  repository: https://lablabs.github.io/kyverno-policies/
