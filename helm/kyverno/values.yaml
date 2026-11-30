@@ -28,6 +28,8 @@ kyverno:
   cleanupController:
     enabled: false
   namespaceOverride: kyverno
+  upgrade:
+    acknowledgeLegacyPoliciesNotEnforced: true
   crds:
     install: true
     migration:

@@ -1,0 +1,38 @@
+{{- $ctx := list "restrictImageRegistries" "bestPractices" $ }}
+{{- $allowed := (default dict (index (default dict (index .Values "kyverno-policies").policies) "restrictImageRegistries")).allowedRegistries }}
+{{- if kindIs "string" $allowed }}
+{{- $allowed = splitList "|" $allowed }}
+{{- end }}
+{{- $prefixes := list }}
+{{- range $allowed }}
+{{- $p := trim (toString .) | trimSuffix "*" | trim }}
+{{- if $p }}
+{{- $prefixes = append $prefixes $p }}
+{{- end }}
+{{- end }}
+{{- if and (include "kyverno-policies.enabled" $ctx) $prefixes }}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: bestPractices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Images from unknown, public registries can be of dubious quality and may not be
+      scanned and secured, representing a high degree of risk. Requiring use of known, approved
+      registries helps reduce threat exposure by ensuring image pulls only come from them.
+      Set policies.restrictImageRegistries.allowedRegistries to a list of allowed image prefixes.
+spec:
+  {{- include "kyverno-policies.settings" $ctx | nindent 2 }}
+  {{- include "kyverno-policies.matchPods" . | nindent 2 }}
+  {{- include "kyverno-policies.podAutogen" . | nindent 2 }}
+  variables:
+    - name: allowedRegistries
+      expression: {{ $prefixes | toJson | quote }}
+  validations:
+    - expression: "object.spec.containers.all(c, variables.allowedRegistries.exists(p, c.image.startsWith(p)))"
+      message: "Unknown image registry."
+{{- end }}

@@ -1,0 +1,23 @@
+{{- $ctx := list "disableServiceDiscovery" "bestPractices" $ }}
+{{- if include "kyverno-policies.enabled" $ctx }}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disable-service-discovery
+  annotations:
+    policies.kyverno.io/title: Disable Service Discovery
+    policies.kyverno.io/category: bestPractices
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Not all Pods require communicating with other Pods or resolving in-cluster Services.
+      For those, disabling service discovery can increase security as the Pods are limited
+      to what they can see. This policy checks which Pods set dnsPolicy to `Default` and
+      enableServiceLinks to `false`, i.e. have service discovery disabled.
+spec:
+  {{- include "kyverno-policies.settings" $ctx | nindent 2 }}
+  {{- include "kyverno-policies.matchPods" . | nindent 2 }}
+  {{- include "kyverno-policies.podAutogen" . | nindent 2 }}
+  validations:
+    - expression: "object.spec.?dnsPolicy.orValue('') == 'Default' && object.spec.?enableServiceLinks.orValue(true) == false"
+      message: "dnsPolicy should be set to Default and enableServiceLinks should be set to false"
+{{- end }}

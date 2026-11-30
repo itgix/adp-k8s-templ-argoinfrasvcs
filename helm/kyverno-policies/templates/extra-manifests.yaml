@@ -1,0 +1,8 @@
+{{- range (index .Values "kyverno-policies").extraManifests }}
+---
+{{- if typeIs "string" . }}
+{{ tpl . $ }}
+{{- else }}
+{{ tpl (toYaml .) $ }}
+{{- end }}
+{{- end }}
