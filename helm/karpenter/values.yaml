@@ -19,6 +19,22 @@ configuration:
   capacityType:
     - spot
     - on-demand
+  # Default nodepool disruption settings
+  disruption:
+    # WhenEmpty | WhenEmptyOrUnderutilized | Balanced
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    # "Never" disables consolidation
+    consolidateAfter: 300s
+    # Rendered under spec.template.spec of the nodepool; "Never" allowed
+    expireAfter: 720h
+    # Optional, rendered only when set; once reached it bypasses PDBs and do-not-disrupt
+    # terminationGracePeriod: 48h
+    # Rendered verbatim; a list override REPLACES this list. A budget schedule is cron in UTC.
+    budgets:
+      - nodes: "10%"
+      - nodes: "1"
+        reasons:
+          - Underutilized
   # Default ec2nodeclass settings
   amiFamily: Bottlerocket
   blockDeviceMappings:
