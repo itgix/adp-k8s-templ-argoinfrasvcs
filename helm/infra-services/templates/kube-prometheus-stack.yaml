@@ -146,21 +146,17 @@ spec:
               serviceMonitorSelector: {}
               serviceMonitorSelectorNilUsesHelmValues: false
           prometheusOperator:
+            # The admission webhooks need a certgen Job pair that runs as Helm hooks. Under
+            # ArgoCD the patch Job fails on RBAC, the PreSync phase fails and the whole app
+            # stops syncing. The webhooks only validate PrometheusRule/AlertmanagerConfig and
+            # run with failurePolicy Ignore, so turn them off. Operator TLS reads the certgen
+            # Secret, so it goes off with them.
             admissionWebhooks:
-              annotations:
-                argocd.argoproj.io/hook: PreSync
-                argocd.argoproj.io/hook-delete-policy: HookSucceeded
+              enabled: false
               patch:
-                enabled: true
-                annotations:
-                  argocd.argoproj.io/hook: PreSync
-                  argocd.argoproj.io/hook-delete-policy: HookSucceeded
-              mutatingWebhookConfiguration:
-                annotations:
-                  argocd.argoproj.io/hook: PreSync
-              validatingWebhookConfiguration:
-                annotations:
-                  argocd.argoproj.io/hook: PreSync
+                enabled: false
+            tls:
+              enabled: false
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: monitoring
