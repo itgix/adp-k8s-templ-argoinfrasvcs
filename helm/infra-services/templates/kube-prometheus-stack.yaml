@@ -2,9 +2,7 @@
 {{- $infraServices := index .Values "infra-services" }}
 {{- $cloud := default "aws" (index $infraServices "cloud") }}
 {{- $dnsDomain := ternary (index $infraServices "dns_private_zone") (index $infraServices "dns_main_domain") (eq $cloud "azure") }}
-{{- $grafanaIngressHost := index $infraServices "grafana_ingress_host" | default (printf "grafana.%s" $dnsDomain) }}
-{{- $alertmanagerIngressHost := index $infraServices "alertmanager_ingress_host" | default (printf "alertmanager-%s.%s" (index $infraServices "region") $dnsDomain) }}
-{{- $prometheusIngressHost := index $infraServices "prometheus_ingress_host" | default (printf "prometheus-%s.%s" (index $infraServices "region") $dnsDomain) }}
+{{- $grafanaIngressHost := index $infraServices "grafana_ingress_host" | default (printf "%s-%s-grafana-%s.%s" (index $infraServices "project_name") (index $infraServices "region") (index $infraServices "environment") (index $infraServices "dns_main_domain")) }}
 {{- $monitoringIngressPath := ternary "/" "/*" (eq $cloud "gcp") }}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
