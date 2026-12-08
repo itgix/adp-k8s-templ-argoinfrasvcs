@@ -1802,7 +1802,7 @@ falco:
   # -- For configuration values, see https://github.com/falcosecurity/charts/blob/master/charts/falcosidekick/values.yaml
   falcosidekick:
     # -- Enable falcosidekick deployment.
-    enabled: false
+    enabled: true
     image:
       # -- The Falcosidekick image tag to pull.
       tag: "2.35.1"
@@ -1810,6 +1810,57 @@ falco:
     fullfqdn: false
     # -- Listen port. Default value: 2801
     listenPort: ""
+    replicaCount: 1
+    # -- Resource limits for the falcosidekick forwarder. Upstream ships none,
+    # which allows unbounded growth under high alert volume.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 1Gi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+    webui:
+      enabled: true
+      replicaCount: 1
+      ttl: 86400
+      resources:
+        requests:
+          cpu: 100m
+          memory: 1Gi
+        limits:
+          cpu: 500m
+          memory: 1Gi
+      # -- Redis backend stores received events in memory. Without a cap it can
+      # grow unbounded (observed ~28GB). Bound the container and its storage.
+      redis:
+        storageEnabled: true
+        storageClassName: "default-class"
+        customConfig:
+          - maxmemory 1536mb
+          - maxmemory-policy allkeys-lru
+        resources:
+          requests:
+            cpu: 100m
+            memory: 2Gi
+          limits:
+            cpu: 500m
+            memory: 2Gi
+        storageSize: "2Gi"
+    serviceMonitor:
+      enabled: true
+    prometheusRules:
+      enabled: true
+    config:
+      loki:
+        hostport: "http://loki.monitoring:3100"
+        format: json
+      alertmanager:
+        hostport: "http://alertmanager-operated.monitoring:9093"
+        endpoint: "/api/v2/alerts"
+        minimumpriority: "notice"
+        expireafter: "300"
+        extralabels: "severity:security"
 
   # -- Enable the response actions using Falco Talon.
   responseActions:
@@ -1921,7 +1972,7 @@ falco:
     # Enable it only if the ServiceMonitor CRD is installed in your cluster.
     # The ServiceMonitor is rendered only when `metrics.enabled` is also set to true, since
     # Falco exposes the Prometheus endpoint (and the chart creates the metrics Service) only in that case.
-    create: false
+    create: true
     # -- path at which the metrics are exposed by Falco.
     path: /metrics
     # -- labels set of labels to be applied to the ServiceMonitor resource.
@@ -1960,7 +2011,7 @@ falco:
     # -- dashboards contains configuration for grafana dashboards.
     dashboards:
       # -- enabled specifies whether the dashboards should be deployed.
-      enabled: false
+      enabled: true
       # --configmaps to be deployed that contain a grafana dashboard.
       configMaps:
         # -- falco contains the configuration for falco's dashboard.
@@ -2276,7 +2327,9 @@ falco:
     # certain priority or higher are active and evaluated by Falco. Supported
     # levels: "emergency", "alert", "critical", "error", "warning", "notice",
     # "info", "debug"
-    priority: debug
+    # Set to "notice" to drop noisy info/debug file-open events that flood the
+    # sidekick/webui. Matches the alertmanager minimumpriority threshold below.
+    priority: notice
 
     # [Stable] `json_output`
     #
@@ -2898,8 +2951,3 @@ falco:
       # -- Set how many bytes are collected of each I/O buffer for 'syscall' events.
       # Use this option with caution since it can have a strong performance impact.
       snaplen: 80
-# Ingress policy for falcosidekick (templates/networkpolicy-falcosidekick.yaml): only Falco and the
-# Prometheus pods in scrapeNamespaces may reach it. Off by default; turn on per environment.
-falcosidekickNetworkPolicy:
-  enabled: false
-  scrapeNamespaces: []
