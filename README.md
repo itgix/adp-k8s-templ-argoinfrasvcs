@@ -158,3 +158,41 @@ removed by installer updates and keep working until deleted by hand.
 on GitLab) one by one, and the optional platform applications (DevLake, ...) through the single
 `Location` file `catalog-info.yaml`. A new optional application is added to that file in the
 scaffold repo, not in this template; a new scaffolder form gets its own entry here.
+
+# Dependency updates (Renovate)
+
+A self-hosted Renovate run (scheduled pipeline) opens pull requests against this template
+repository for Helm chart and container image updates. The repository-specific rules live in
+`.github/renovate.json5`; the schedule, PR limit, dependency dashboard and labels come from the
+runner's global configuration. Renovate PRs are never auto-merged: each one is reviewed, merged
+and released with a tag like any other change. The installer does not copy `.github/` into
+customer GitOps repositories, so Renovate only ever runs against this template.
+
+Tracked:
+
+- Chart dependencies in every `helm/*/Chart.yaml`, one PR per chart directory named after the
+  chart. Major updates get the extra label `major`.
+- Image tags in the values files we write ourselves: `helm/aws-load-balancer-controller/values.yaml`
+  and `helm/fluent-bit/values.yaml`.
+- Image strings that the values parser cannot see, through regex managers:
+  `configCli.image` in `helm/keycloak/values.yaml` (only tags for the same Keycloak version are
+  proposed), `adpagent.image` in `helm/adp-agent/values.yaml` (private ECR) and the plugin image
+  in `helm/barman-cloud-plugin/templates/manifest.yaml`. That manifest is a copied upstream
+  release manifest: a version bump means re-copying the whole manifest from the new release and
+  updating `appVersion` in its `Chart.yaml`, as the PR description says.
+
+Deliberately not tracked:
+
+- `helm/argo-cd/`, a vendored copy of the upstream chart that is upgraded by hand (issue #283),
+  and every `charts/` subdirectory.
+- The other values files. Most are full copies of upstream defaults (kube-prometheus-stack, loki,
+  tempo, falco, trivy-operator, ...), whose image tags follow the chart version; the rest are
+  short overrides without image pins.
+- `latest` tags.
+
+To track a new image: if it sits in a hand-written values file under the usual
+`image.repository`/`image.tag` keys, add that file to the `helm-values` allow-list rule in
+`.github/renovate.json5`. If it is a single `image: <name>:<tag>` string or lives in a template,
+add a `customManagers` entry with a `managerFilePatterns` entry for the file and a `matchStrings`
+regex that captures `depName` and `currentValue` (JavaScript regex syntax, no lookbehind). Never
+point Renovate at a full upstream copy of a values file or manifest.

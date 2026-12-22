@@ -1,0 +1,90 @@
+// Repository-specific Renovate rules. Automerge (off), schedule, PR limit, dependency
+// dashboard and labels come from the self-hosted runner's global config, not from here.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  // Chart.yaml dependencies, image pins in the values files we own, and the regex managers below.
+  enabledManagers: ["helmv3", "helm-values", "custom.regex"],
+
+  // argo-cd is a vendored copy of the upstream chart, upgraded by hand (issue #283);
+  // charts/ holds vendored or `helm dependency build` subcharts, never edited directly.
+  ignorePaths: ["helm/argo-cd/**", "**/charts/**"],
+
+  customManagers: [
+    {
+      // keycloak-config-cli tag is <cli>-<keycloak>; only tags for the same Keycloak version are proposed.
+      customType: "regex",
+      managerFilePatterns: ["helm/keycloak/values.yaml"],
+      matchStrings: ["image:\\s*(?<depName>docker\\.io/adorsys/keycloak-config-cli):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>\\d+\\.\\d+\\.\\d+)$",
+    },
+    {
+      // ADP agent image in private ECR; the runner injects ECR credentials through hostRules.
+      customType: "regex",
+      managerFilePatterns: ["helm/adp-agent/values.yaml"],
+      matchStrings: ["image:\\s*(?<depName>\\d+\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/itgix/itgix-adp-agent):(?<currentValue>\\S+)"],
+      datasourceTemplate: "docker",
+    },
+    {
+      // Copied upstream release manifest: matched by a bespoke regex so the file itself stays untouched.
+      customType: "regex",
+      managerFilePatterns: ["helm/barman-cloud-plugin/templates/manifest.yaml"],
+      matchStrings: ["image:\\s*(?<depName>ghcr\\.io/cloudnative-pg/plugin-barman-cloud):(?<currentValue>v\\S+)"],
+      datasourceTemplate: "docker",
+    },
+  ],
+
+  packageRules: [
+    // helm-values is an allow-list: manager file patterns add to Renovate's defaults rather than
+    // replacing them, so every values file is disabled here and the ones we own are re-enabled below.
+    { matchManagers: ["helm-values"], enabled: false },
+    // Short hand-written overrides with explicit image tags; the rest are full upstream copies.
+    {
+      matchManagers: ["helm-values"],
+      matchFileNames: ["helm/aws-load-balancer-controller/values.yaml", "helm/fluent-bit/values.yaml"],
+      enabled: true,
+    },
+
+    // `latest` is not a version (busybox test image in fluent-bit).
+    { matchCurrentValue: "latest", enabled: false },
+
+    // Major updates get an extra label on top of the global ones.
+    { matchUpdateTypes: ["major"], addLabels: ["major"] },
+
+    // The barman-cloud manifest must be re-copied from the upstream release, not just re-tagged.
+    {
+      matchDepNames: ["ghcr.io/cloudnative-pg/plugin-barman-cloud"],
+      prBodyNotes: [
+        "`helm/barman-cloud-plugin/templates/manifest.yaml` is a copied upstream release manifest: replace it with the manifest of the new release (CRDs, RBAC and the base64 `SIDECAR_IMAGE` change too) instead of merging this tag bump alone, and set `appVersion` in `helm/barman-cloud-plugin/Chart.yaml` to the new version.",
+      ],
+    },
+
+    // One PR per chart: the chart dependency and the image pins in its directory are grouped under its name.
+    { matchFileNames: ["helm/adp-agent/**"], groupName: "adp-agent" },
+    { matchFileNames: ["helm/aws-load-balancer-controller/**"], groupName: "aws-load-balancer-controller" },
+    { matchFileNames: ["helm/backstage/**"], groupName: "backstage" },
+    { matchFileNames: ["helm/barman-cloud-plugin/**"], groupName: "barman-cloud-plugin" },
+    { matchFileNames: ["helm/cert-manager/**"], groupName: "cert-manager" },
+    { matchFileNames: ["helm/cloudnative-pg/**"], groupName: "cloudnative-pg" },
+    { matchFileNames: ["helm/external-dns/**"], groupName: "external-dns" },
+    { matchFileNames: ["helm/external-secrets-operator/**"], groupName: "external-secrets-operator" },
+    { matchFileNames: ["helm/falco/**"], groupName: "falco" },
+    { matchFileNames: ["helm/fluent-bit/**"], groupName: "fluent-bit" },
+    { matchFileNames: ["helm/kafka-operator/**"], groupName: "kafka-operator" },
+    { matchFileNames: ["helm/karpenter/**"], groupName: "karpenter" },
+    { matchFileNames: ["helm/keda/**"], groupName: "keda" },
+    { matchFileNames: ["helm/keycloak/**"], groupName: "keycloak" },
+    { matchFileNames: ["helm/kube-prometheus-stack/**"], groupName: "kube-prometheus-stack" },
+    { matchFileNames: ["helm/kyverno/**"], groupName: "kyverno" },
+    { matchFileNames: ["helm/loki/**"], groupName: "loki" },
+    { matchFileNames: ["helm/metrics-server/**"], groupName: "metrics-server" },
+    { matchFileNames: ["helm/opencost/**"], groupName: "opencost" },
+    { matchFileNames: ["helm/policy-reporter/**"], groupName: "policy-reporter" },
+    { matchFileNames: ["helm/tempo/**"], groupName: "tempo" },
+    { matchFileNames: ["helm/traefik/**"], groupName: "traefik" },
+    { matchFileNames: ["helm/trivy-operator/**"], groupName: "trivy-operator" },
+    { matchFileNames: ["helm/vault/**"], groupName: "vault" },
+    { matchFileNames: ["helm/vpa/**"], groupName: "vpa" },
+  ],
+}
