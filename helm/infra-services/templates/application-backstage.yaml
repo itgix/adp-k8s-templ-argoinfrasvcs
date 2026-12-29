@@ -54,6 +54,10 @@ spec:
 
 {{- /* Any http(s) URL with at least <owner>/<repo> in its path; the owner may be a nested GitLab group. */}}
 {{- $repoUrl := index $infraServices "applications_destination_repo" | default "" | trimSuffix "/" }}
+{{- /* Drop user:password@ so credentials never reach the container env. */}}
+{{- $repoUrl = regexReplaceAll "^(https?://)[^/]*@" $repoUrl "${1}" }}
+{{- /* Hosts that never get the GitLab integration (and its token). */}}
+{{- $notGitlabHosts := list "github.com" "bitbucket.org" "dev.azure.com" }}
 {{- $gitlabHost := "gitlab.com" }}
 {{- if regexMatch "^https?://[^/]+/[^/]+/.+" $repoUrl }}
 {{- $host := regexReplaceAll "^https?://([^/]+)/.*" $repoUrl "$1" }}
@@ -61,7 +65,7 @@ spec:
 {{- $parts := splitList "/" $clean }}
 {{- $repo := last $parts }}
 {{- $owner := initial $parts | join "/" }}
-{{- if ne $host "github.com" }}
+{{- if not (has (lower $host) $notGitlabHosts) }}
 {{- $gitlabHost = $host }}
 {{- end }}
               - name: GIT_APP_HOST

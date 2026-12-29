@@ -289,20 +289,25 @@ The Backstage Application derives the git host, owner and repo from
 `applications_destination_repo` in infra-facts. Any `http://` or `https://` URL with at least
 `<owner>/<repo>` in its path works, including self-hosted GitLab hosts and nested groups
 (`https://git.example.com/group/subgroup/apps.git` gives the owner `group/subgroup`). Nothing is
-derived from other URL forms such as SSH.
+derived from other URL forms such as SSH. Credentials embedded in the URL (`user:password@`) are
+dropped.
 
 | Container variable | Value | Used for |
 |---|---|---|
 | `GIT_APP_HOST`, `GIT_APP_OWNER`, `GIT_APP_REPO` | derived host, owner and repo; not set when nothing is derived | `environment.secrets.repoHost`, `repoOwner` and `repoName` in scaffolder templates |
-| `GITLAB_INTEGRATION_HOST` | the derived host, or `gitlab.com` when that host is `github.com` or nothing is derived | `integrations.gitlab` in `helm/backstage/values.yaml` |
+| `GITLAB_INTEGRATION_HOST` | the derived host, or `gitlab.com` when that host is `github.com`, `bitbucket.org` or `dev.azure.com`, or when nothing is derived | `integrations.gitlab` in `helm/backstage/values.yaml` |
 
 The GitLab integration always uses `https://` and authenticates with `GITLAB_TOKEN`. The GitHub
 integration is fixed to `github.com`.
 
+`github.com`, `bitbucket.org` and `dev.azure.com` are never treated as GitLab. Any other host is, so
+an environment on another non-GitLab host (GitHub Enterprise, Bitbucket Server) must override the
+integrations list as shown below; otherwise `GITLAB_TOKEN` is configured for that host.
+
 **Upgrade note.** The GitLab integration host now follows `applications_destination_repo`; it used
-to be fixed to one host. An environment whose applications destination repo is on `github.com`
-now gets the `gitlab.com` integration. If Backstage has to reach a different GitLab host, override
-the list in the environment's values file in the destination repo:
+to be fixed to one host. An environment whose applications destination repo is on `github.com`,
+`bitbucket.org` or `dev.azure.com` now gets the `gitlab.com` integration. If Backstage has to reach
+a different GitLab host, override the list in the environment's values file in the destination repo:
 
 ```yaml
 # helm/backstage/values/<env>/<region>/values.yaml
@@ -316,6 +321,9 @@ backstage:
             apiBaseUrl: https://git.example.com/api/v4
             token: ${GITLAB_TOKEN}
 ```
+
+An environment whose own values file overrides `repoOwner` / `repoName` under
+`scaffolder.defaultEnvironment.secrets` must add `repoHost` there as well.
 
 # Dependency updates (Renovate)
 
