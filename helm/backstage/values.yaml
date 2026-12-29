@@ -90,9 +90,10 @@ backstage:
           - host: github.com
             token: ${GITHUB_TOKEN}
         gitlab:
-          - host: ${GITLAB_INTEGRATION_HOST}
-            baseUrl: https://${GITLAB_INTEGRATION_HOST}
-            apiBaseUrl: https://${GITLAB_INTEGRATION_HOST}/api/v4
+          # The Application sets GITLAB_INTEGRATION_HOST when the applications repo is on a GitLab host.
+          - host: ${GITLAB_INTEGRATION_HOST:-gitlab.com}
+            baseUrl: https://${GITLAB_INTEGRATION_HOST:-gitlab.com}
+            apiBaseUrl: https://${GITLAB_INTEGRATION_HOST:-gitlab.com}/api/v4
             token: ${GITLAB_TOKEN}
 
 
