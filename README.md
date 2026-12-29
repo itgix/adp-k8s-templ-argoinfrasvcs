@@ -295,10 +295,12 @@ dropped.
 | Container variable | Value | Used for |
 |---|---|---|
 | `GIT_APP_HOST`, `GIT_APP_OWNER`, `GIT_APP_REPO` | derived host, owner and repo; not set when nothing is derived | `environment.secrets.repoHost`, `repoOwner` and `repoName` in scaffolder templates |
-| `GITLAB_INTEGRATION_HOST` | the derived host, or `gitlab.com` when that host is `github.com`, `bitbucket.org` or `dev.azure.com`, or when nothing is derived | `integrations.gitlab` in `helm/backstage/values.yaml` |
+| `GITLAB_INTEGRATION_HOST` | the derived host; not set when that host is `github.com`, `bitbucket.org` or `dev.azure.com`, or when nothing is derived | `integrations.gitlab` in `helm/backstage/values.yaml`, which defaults to `gitlab.com` |
 
 The GitLab integration always uses `https://` and authenticates with `GITLAB_TOKEN`. The GitHub
-integration is fixed to `github.com`.
+integration is fixed to `github.com`. The `${VAR:-default}` form that `helm/backstage/values.yaml`
+uses for the GitLab host needs a Backstage image built with `@backstage/config-loader` 1.8.0 or
+newer; every `itgix-adp-backstage` tag from v1.2.2 on qualifies.
 
 `github.com`, `bitbucket.org` and `dev.azure.com` are never treated as GitLab. Any other host is, so
 an environment on another non-GitLab host (GitHub Enterprise, Bitbucket Server) must override the
@@ -306,8 +308,9 @@ integrations list as shown below; otherwise `GITLAB_TOKEN` is configured for tha
 
 **Upgrade note.** The GitLab integration host now follows `applications_destination_repo`; it used
 to be fixed to one host. An environment whose applications destination repo is on `github.com`,
-`bitbucket.org` or `dev.azure.com` now gets the `gitlab.com` integration. If Backstage has to reach
-a different GitLab host, override the list in the environment's values file in the destination repo:
+`bitbucket.org` or `dev.azure.com` now gets the `gitlab.com` default from
+`helm/backstage/values.yaml`. If Backstage has to reach a different GitLab host, override the list in
+the environment's values file in the destination repo:
 
 ```yaml
 # helm/backstage/values/<env>/<region>/values.yaml

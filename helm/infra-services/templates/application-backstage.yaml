@@ -58,26 +58,24 @@ spec:
 {{- $repoUrl = regexReplaceAll "^(https?://)[^/]*@" $repoUrl "${1}" }}
 {{- /* Hosts that never get the GitLab integration (and its token). */}}
 {{- $notGitlabHosts := list "github.com" "bitbucket.org" "dev.azure.com" }}
-{{- $gitlabHost := "gitlab.com" }}
 {{- if regexMatch "^https?://[^/]+/[^/]+/.+" $repoUrl }}
 {{- $host := regexReplaceAll "^https?://([^/]+)/.*" $repoUrl "$1" }}
 {{- $clean := regexReplaceAll "^https?://[^/]+/|\\.git$" $repoUrl "" }}
 {{- $parts := splitList "/" $clean }}
 {{- $repo := last $parts }}
 {{- $owner := initial $parts | join "/" }}
-{{- if not (has (lower $host) $notGitlabHosts) }}
-{{- $gitlabHost = $host }}
-{{- end }}
               - name: GIT_APP_HOST
                 value: {{ $host | quote }}
               - name: GIT_APP_OWNER
                 value: {{ $owner | quote }}
               - name: GIT_APP_REPO
                 value: {{ $repo | quote }}
-{{- end }}
-              # Always set: integrations.gitlab in helm/backstage/values.yaml substitutes it.
+{{- if not (has (lower $host) $notGitlabHosts) }}
+              # Replaces the gitlab.com default of integrations.gitlab in helm/backstage/values.yaml.
               - name: GITLAB_INTEGRATION_HOST
-                value: {{ $gitlabHost | quote }}
+                value: {{ $host | quote }}
+{{- end }}
+{{- end }}
 
             extraEnvVarsSecrets:
               - backstage-secrets
