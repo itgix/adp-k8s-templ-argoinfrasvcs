@@ -283,6 +283,40 @@ on GitLab) one by one, and the optional platform applications (DevLake, ...) thr
 `Location` file `catalog-info.yaml`. A new optional application is added to that file in the
 scaffold repo, not in this template; a new scaffolder form gets its own entry here.
 
+## Backstage git integration
+
+The Backstage Application derives the git host, owner and repo from
+`applications_destination_repo` in infra-facts. Any `http://` or `https://` URL with at least
+`<owner>/<repo>` in its path works, including self-hosted GitLab hosts and nested groups
+(`https://git.example.com/group/subgroup/apps.git` gives the owner `group/subgroup`). Nothing is
+derived from other URL forms such as SSH.
+
+| Container variable | Value | Used for |
+|---|---|---|
+| `GIT_APP_HOST`, `GIT_APP_OWNER`, `GIT_APP_REPO` | derived host, owner and repo; not set when nothing is derived | `environment.secrets.repoHost`, `repoOwner` and `repoName` in scaffolder templates |
+| `GITLAB_INTEGRATION_HOST` | the derived host, or `gitlab.com` when that host is `github.com` or nothing is derived | `integrations.gitlab` in `helm/backstage/values.yaml` |
+
+The GitLab integration always uses `https://` and authenticates with `GITLAB_TOKEN`. The GitHub
+integration is fixed to `github.com`.
+
+**Upgrade note.** The GitLab integration host now follows `applications_destination_repo`; it used
+to be fixed to one host. An environment whose applications destination repo is on `github.com`
+now gets the `gitlab.com` integration. If Backstage has to reach a different GitLab host, override
+the list in the environment's values file in the destination repo:
+
+```yaml
+# helm/backstage/values/<env>/<region>/values.yaml
+backstage:
+  backstage:
+    appConfig:
+      integrations:
+        gitlab:                    # replaces the default list
+          - host: git.example.com
+            baseUrl: https://git.example.com
+            apiBaseUrl: https://git.example.com/api/v4
+            token: ${GITLAB_TOKEN}
+```
+
 # Dependency updates (Renovate)
 
 A self-hosted Renovate run (scheduled pipeline) opens pull requests against this template
